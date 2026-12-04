@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Embed example</title>
+  <style>
+    /* deliberately hostile host styles: the widget's shadow root keeps them out */
+    body { font-family: Georgia, serif; margin: 40px; color: #333; }
+    button { background: hotpink !important; border: 4px dashed red !important; }
+    p { font-size: 22px; }
+  </style>
+</head>
+<body>
+  <h1>Plain HTML page</h1>
+  <p>No React here. The chatbot comes from one script tag. Run <code>npm run build:widget</code> first.</p>
+  <button>A host-page button</button>
+
+  <script src="/dist-widget/doc-chat.js" data-api-url="http://localhost:8000" data-title="Ask the documents" defer></script>
+</body>
+</html>

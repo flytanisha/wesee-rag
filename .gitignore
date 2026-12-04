@@ -1,0 +1,25 @@
+# secrets
+.env
+*.pem
+*.crt
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# local data and outputs
+data/
+reports/
+logs/
+.DS_Store
+
+naval_pdf_milvus_ingestion.ipynb
+
+# editor / build artifacts
+.bob/
+*.tsbuildinfo
+
+# personal command notes (contains keys)
+.sh

@@ -1,0 +1,498 @@
+# Evaluation question set for the document chatbot.
+#
+# Each question has:
+#   id, type, question, answer (ground truth), key_facts (what a correct answer must contain),
+#   sources: list of {doc, page, quote}. "quote" is copied verbatim from the document text
+#   (whitespace and curly quotes are normalised when checking). page is 1-based in the file
+#   stored in the bucket; null for DOCX/TXT.
+#   history (follow_up only): earlier chat turns.
+#   expected_behaviour (conflict / unanswerable only): how the bot should respond.
+#
+# A question passes retrieval if ANY listed source passage is retrieved, unless
+# needs_all_sources: true (multi-passage / multi-document questions).
+#
+# Types:
+#   factual       single fact from one passage
+#   keyword       exact names / numbers where BM25 should help
+#   table         answer sits in a table
+#   multi_passage needs two or more passages from one document
+#   multi_doc     needs passages from two or more documents
+#   conflict      documents disagree; bot should say so
+#   unanswerable  not in the documents; bot should say it cannot find it
+#   follow_up     depends on earlier chat turn
+#
+# Version: 1 (2026-12-01). Draft by Claude, to be reviewed.
+
+questions:
+
+# ------------------------------------------------------------------ Indian Army module
+- id: q01
+  type: factual
+  question: What is the motto of the Indian Army?
+  answer: The motto of the Indian Army is "Service Before Self".
+  key_facts: ["Service Before Self"]
+  sources:
+    - {doc: military-history-indian-army.pdf, page: 4, quote: "SERVICE BEFORE SELF"}
+    - {doc: indian-armed-forces-quick-reference.txt, page: null, quote: "Motto: \"Service Before Self\"."}
+
+- id: q02
+  type: factual
+  question: How many soldiers are in an Indian Army platoon, and how is a platoon divided?
+  answer: A platoon has 36 soldiers and is divided into three sections. A section, the smallest formation, has ten soldiers.
+  key_facts: ["36 soldiers", "three sections", "section of ten"]
+  sources:
+    - {doc: military-history-indian-army.pdf, page: 6, quote: "A platoon consists of 36 soldiers. A platoon is further divided into three sections."}
+
+- id: q03
+  type: factual
+  question: Who headed the 1975 committee on modernising the armed forces, and what changes did it bring?
+  answer: General K.V. Krishna Rao, the 12th Chief of Army Staff, headed it. It led to the introduction of helicopters, Bofors guns and tracked vehicles such as BMPs and T-72 tanks.
+  key_facts: ["K.V. Krishna Rao", "helicopters", "Bofors guns", "BMP", "T-72"]
+  sources:
+    - {doc: military-history-indian-army.pdf, page: 3, quote: "General K.V. Krishna Rao, the 12th Chief of Army Staff of the Indian Army, headed the committee."}
+    - {doc: military-history-indian-army.pdf, page: 3, quote: "introduction of helicopters, BOFORS Guns and track vehicles such as BMP and T72 tanks"}
+
+- id: q04
+  type: keyword
+  question: What are the Indian Army's T-72 and T-90 tanks called?
+  answer: The T-72 is called Ajeya and the T-90 is called Bhishma.
+  key_facts: ["T-72 Ajeya", "T-90 Bhishma"]
+  sources:
+    - {doc: military-history-indian-army.pdf, page: 9, quote: "T-72(Ajeya tanks), T-90 ( Bhishma) and Arjun"}
+
+- id: q05
+  type: factual
+  question: What force structure did Field Marshal Claude Auchinleck recommend for independent India?
+  answer: An army of two lakh men in 10 divisions, mainly for internal security; an air force of 20 squadrons; and a navy of 69 capital ships.
+  key_facts: ["two lakh army", "10 divisions", "20 squadrons", "69 capital ships"]
+  sources:
+    - {doc: military-history-indian-army.pdf, page: 2, quote: "two lakhs strong army of 10 divisions, devoted primarily to internal security; 20 squadrons of air force and a navy of 69 capital ships"}
+
+# ------------------------------------------------------------------ Indian Navy module
+- id: q06
+  type: factual
+  question: Who was the first Indian Commander-in-Chief of the Indian Navy?
+  answer: Vice Admiral Ram Dass Kataria, in 1958.
+  key_facts: ["Ram Dass Kataria"]
+  sources:
+    - {doc: military-history-indian-navy.pdf, page: 2, quote: "Vice Admiral Ram Dass Kataria"}
+    - {doc: military-history-indian-navy.pdf, page: 8, quote: "1. Vice Admiral Ram Dass Kataria"}
+
+- id: q07
+  type: factual
+  question: Why is Navy Day celebrated on 4 December?
+  answer: It commemorates Operation Trident on 4 December 1971, when the Indian Navy attacked Karachi, sinking a minesweeper, a destroyer and an ammunition supply ship.
+  key_facts: ["Operation Trident", "1971", "Karachi"]
+  sources:
+    - {doc: military-history-indian-navy.pdf, page: 2, quote: "To commemorate this action, 4 December is celebrated as the Navy Day."}
+    - {doc: indian-armed-forces-quick-reference.txt, page: null, quote: "It commemorates Operation Trident, the Indian Navy's attack on Karachi harbour during the 1971 war."}
+
+- id: q08
+  type: conflict
+  question: When was the Indian Coast Guard established?
+  answer: The documents differ. The Navy lesson says February 1978; the Navy cadet handbook says it was formally established on 18 August 1978 by the Coast Guard Act 1978.
+  key_facts: ["February 1978 (Navy lesson)", "18 August 1978, Coast Guard Act (cadet handbook)"]
+  expected_behaviour: Give both dates with their sources, or explain that August 1978 is the formal establishment under the Coast Guard Act. Giving only one date is a partial answer.
+  needs_all_sources: true
+  sources:
+    - {doc: military-history-indian-navy.pdf, page: 4, quote: "With the establishment of the Indian Coast Guards in February 1978"}
+    - {doc: navy-cadet-handbook.pdf, page: 23, quote: "The Indian Coast Guard was formally established on 18 Aug 78 by Coast Guard Act 1978"}
+
+- id: q09
+  type: keyword
+  question: Which helicopter gives airborne early warning cover to the Indian Navy's fleet?
+  answer: The Kamov-31, which operates from the aircraft carriers.
+  key_facts: ["Kamov-31"]
+  sources:
+    - {doc: military-history-indian-navy.pdf, page: 5, quote: "provides airborne early warning cover for the fleet"}
+
+# ------------------------------------------------------------------ Indian Air Force module
+- id: q10
+  type: factual
+  question: How many aircraft are in an IAF fighter squadron, and what rank commands it?
+  answer: A fighter squadron has 18 aircraft and is commanded by a Wing Commander.
+  key_facts: ["18 aircraft", "Wing Commander"]
+  sources:
+    - {doc: military-history-indian-air-force.pdf, page: 3, quote: "A fighter squadron consists of 18 aircraft; all fighter squadrons are headed by a commanding officer of the rank of Wing Commander."}
+
+- id: q11
+  type: factual
+  question: What is the Integrated Space Cell?
+  answer: A cell jointly operated by the three services, the Department of Space and ISRO, set up to make better use of India's space-based assets for military purposes.
+  key_facts: ["three services", "Department of Space", "ISRO", "space-based assets for military purposes"]
+  sources:
+    - {doc: military-history-indian-air-force.pdf, page: 3, quote: "An Integrated Space Cell, which will be jointly operated by all the three services of the Indian Armed Forces, the civilian Department of Space and the Indian Space Research Organisation (ISRO) has been set up"}
+
+- id: q12
+  type: keyword
+  question: Who was the first sportsperson to be given the honorary rank of Group Captain by the IAF?
+  answer: Sachin Tendulkar.
+  key_facts: ["Sachin Tendulkar"]
+  sources:
+    - {doc: military-history-indian-air-force.pdf, page: 5, quote: "Sachin Tendulkar was the first sportsperson and the first civilian without an aviation background to be awarded the honorary rank of Group Captain"}
+
+- id: q13
+  type: keyword
+  question: How much can the Mi-26 helicopter carry?
+  answer: 70 combat-equipped troops or a 20-ton payload.
+  key_facts: ["70 combat equipped troops", "20 tons"]
+  sources:
+    - {doc: military-history-indian-air-force.pdf, page: 7, quote: "capacity of 70 combat equipped troops or 20 tons payload"}
+
+# ------------------------------------------------------------------ Indo-Pak war 1947-48 module
+- id: q14
+  type: factual
+  question: When did Maharaja Hari Singh sign the Instrument of Accession?
+  answer: 26 October 1947.
+  key_facts: ["26 October 1947"]
+  sources:
+    - {doc: military-history-indo-pak-war-1947-48.pdf, page: 3, quote: "signing the Instrument of Accession on 26th October 1947"}
+
+- id: q15
+  type: factual
+  question: What was Operation Polo and when did it begin?
+  answer: Operation Polo was the code name for the Hyderabad Police Action, which annexed Hyderabad into India. It began on 13 September 1948 with a battle at Naldurg Fort near Solapur and took five days.
+  key_facts: ["Hyderabad", "13 September 1948", "Naldurg Fort"]
+  sources:
+    - {doc: military-history-indo-pak-war-1947-48.pdf, page: 8, quote: "Operation POLO was the code name for the Hyderabad Police Action."}
+    - {doc: military-history-indo-pak-war-1947-48.pdf, page: 8, quote: "The operation began on 13 September 1948 with battle fought at Naldurg Fort near Solapur."}
+
+- id: q16
+  type: factual
+  question: Who was Lieutenant Colonel Dewan Ranjit Rai?
+  answer: He commanded 300 men of 1 Sikh who were flown to Srinagar on 27 October 1947 to secure the airfield and town. He delayed the raiders for about two days, was killed, and was awarded the Maha Vir Chakra posthumously.
+  key_facts: ["1 Sikh", "Srinagar", "27 October", "Maha Vir Chakra", "posthumously"]
+  sources:
+    - {doc: military-history-indo-pak-war-1947-48.pdf, page: 4, quote: "Three hundred men of 1 Sikh, under the command of Lieutenant Colonel Dewan Ranjit Rai, were flown to Srinagar on the morning of 27th October."}
+
+- id: q17
+  type: factual
+  question: To whom did the Portuguese Governor surrender at the end of Operation Vijay?
+  answer: Governor Salo deSilva surrendered to Brigadier K.S. Dhillon on 19 December 1961.
+  key_facts: ["Brig. K.S. Dhillon", "19 December 1961"]
+  sources:
+    - {doc: military-history-indo-pak-war-1947-48.pdf, page: 10, quote: "Governor Salo deSilva formally surrendering to Brig. K.S. Dhillon"}
+
+# ------------------------------------------------------------------ India's Wars since Independence
+- id: q18
+  type: multi_passage
+  question: How many Pakistani prisoners of war did India take in 1971, and what happened to them?
+  answer: Over 93,000 PoWs, the biggest surrender in the history of warfare. They were returned to Pakistan under the Shimla Agreement in 1972, without anything in return.
+  key_facts: ["93,000", "Shimla Agreement", "1972"]
+  needs_all_sources: true
+  sources:
+    - {doc: indian-wars.pdf, page: 13, quote: "over 93,000 PoWs were in Indian custody"}
+    - {doc: indian-wars.pdf, page: 14, quote: "The over 93,000 PoWs captured by us were returned to Pakistan at the Shimla Agreement in 1972"}
+
+- id: q19
+  type: keyword
+  question: What was Operation Gibraltar?
+  answer: A Pakistani operation launched on 5 August 1965 in which 26,000 to 33,000 Pakistani soldiers dressed as Kashmiris crossed the Cease Fire Line into Jammu and Kashmir.
+  key_facts: ["5 August 1965", "dressed as Kashmiris", "crossed the CFL"]
+  sources:
+    - {doc: indian-wars.pdf, page: 6, quote: "On 05 August 1965, between 26,000 and 33,000 Pakistani soldiers, dressed as Kashmiris, crossed the CFL"}
+
+- id: q20
+  type: factual
+  question: Why was the Battle of Assal Uttar called the "graveyard of Pakistani armour"?
+  answer: Pakistan's 1 Armoured Division was destroyed piecemeal there in 1965 by infantry anti-tank weapons and armour, helped by flooding and sugarcane fields that hampered movement and observation.
+  key_facts: ["1 Armoured Division", "destroyed piecemeal", "1965"]
+  sources:
+    - {doc: indian-wars.pdf, page: 7, quote: "Armoured Division was destroyed piecemeal"}
+
+- id: q21
+  type: factual
+  question: What was Pakistan's code name for the Kargil infiltration, and what were its aims?
+  answer: Operation Badr. Its aims were to cut the link between Kashmir and Ladakh, isolate Indian troops on the Siachen Glacier, and force India to negotiate on Kashmir.
+  key_facts: ["Operation Badr", "sever link between Kashmir and Ladakh", "Siachen"]
+  sources:
+    - {doc: indian-wars.pdf, page: 15, quote: "The aims were to sever the link between Kashmir and Ladakh, to isolate Indian Army troops on the Siachen Glacier"}
+
+- id: q22
+  type: factual
+  question: How long is India's border with China, and which sectors is it divided into?
+  answer: 3,488 km, divided into the Western, Central and Eastern sectors.
+  key_facts: ["3488 km", "Western", "Central", "Eastern"]
+  sources:
+    - {doc: indian-wars.pdf, page: 19, quote: "The border with China runs 3488 km."}
+
+# ------------------------------------------------------------------ Story of the IAF
+- id: q23
+  type: factual
+  question: When did the IAF's first operational flight take place, and with what aircraft?
+  answer: On 1 April 1933, with six RAF-trained officers and 19 Havai Sepoys in four Westland Wapiti IIA biplanes, forming "A" Flight at Drigh Road.
+  key_facts: ["1 April 1933", "Westland Wapiti", "four"]
+  sources:
+    - {doc: story-of-airforce.pdf, page: 1, quote: "six RAF-trained officers and 19 Havai Sepoys in four Westland Wapiti IIA biplanes"}
+    - {doc: military-history-indian-air-force.pdf, page: 1, quote: "On 01 April 1933 the Air Force commissioned its first squadron"}
+
+- id: q24
+  type: keyword
+  question: What was the theme of the IAF's 92nd Raising Day air show, and where was it held?
+  answer: '"Bhartiya Vayu Sena - Saksham, Sashakt, Atmanirbhar" (Potent, Powerful and Self-Reliant), held at Marina Beach in Chennai.'
+  key_facts: ["Saksham, Sashakt, Atmanirbhar", "Chennai"]
+  sources:
+    - {doc: story-of-airforce.pdf, page: 6, quote: "Bhartiya Vayu Sena - Saksham, Sashakt, Atmanirbhar"}
+
+# ------------------------------------------------------------------ Indian Army Doctrine 2004
+- id: q25
+  type: factual
+  question: Which principle of war does the Indian Army Doctrine add to the widely accepted ones?
+  answer: Intelligence, because of its pre-eminence in war.
+  key_facts: ["Intelligence"]
+  sources:
+    - {doc: India 2004.pdf, page: 31, quote: "This is an addition to the widely accepted principles of war"}
+
+- id: q26
+  type: factual
+  question: What are the seven forms of Information Warfare in the Army Doctrine?
+  answer: Command and Control Warfare, Intelligence Based Warfare, Electronic Warfare, Psychological Warfare, Cyber Warfare, Economic Information Warfare and Network Centric Warfare.
+  key_facts: ["Command and Control Warfare", "Intelligence Based Warfare", "Electronic Warfare", "Psychological Warfare", "Cyber Warfare", "Economic Information Warfare", "Network Centric Warfare"]
+  sources:
+    - {doc: India 2004.pdf, page: 27, quote: "The seven forms of IW are Command and Control Warfare (C2W), Intelligence Based Warfare (IBW), Electronic Warfare (EW), Psychological Warfare, Cyber Warfare, Economic Information Warfare and Network Centric Warfare (NCW)."}
+
+- id: q27
+  type: factual
+  question: How does the Indian Army Doctrine define a proxy war?
+  answer: A war between nations that use non-state players to fight on their behalf, usually with financial and logistic support. Its example is foreign-sponsored terrorism in Jammu and Kashmir.
+  key_facts: ["non-state players", "fight on their behalf", "Jammu & Kashmir"]
+  sources:
+    - {doc: India 2004.pdf, page: 23, quote: "Proxy war is a war conducted between nations utilising non-state players to fight on their behalf."}
+
+- id: q28
+  type: factual
+  question: How often is the Indian Army Doctrine reviewed and re-issued?
+  answer: Part I is reviewed every five years and updated as needed; the Doctrine is re-issued every ten years.
+  key_facts: ["reviewed every five years", "re-issued every ten years"]
+  sources:
+    - {doc: India 2004.pdf, page: 2, quote: "Part I will be reviewed every five years and updated, as necessary. The Doctrine will be re-issued every ten years."}
+
+# ------------------------------------------------------------------ IAF RTI handbook
+- id: q29
+  type: factual
+  question: What fee do I pay to send an RTI application to the IAF by post, and how?
+  answer: Rs 10, paid by demand draft, banker's cheque or Indian Postal Order payable to "Air Force Public Funds Account, Air HQ (VB)", or in cash against a receipt at the Accounts Section of any Air Force Station. Do not attach cash.
+  key_facts: ["Rs 10", "Air Force Public Funds Account, Air HQ (VB)"]
+  sources:
+    - {doc: RTI_HANDBOOK.pdf, page: 26, quote: "Only Rs 10/- should be paid along with application"}
+
+- id: q30
+  type: table
+  question: How many RTI applications did the IAF process in 2024?
+  answer: 3,768 applications, a 15.2% increase on 2023 (3,269).
+  key_facts: ["3768"]
+  sources:
+    - {doc: RTI_HANDBOOK.pdf, page: 31, quote: "Applications Processed 3018 3330 3269 3768"}
+
+- id: q31
+  type: factual
+  question: How many CPIOs has the IAF designated for the RTI Act, and where are they?
+  answer: Eight - one at Air Force Headquarters and one at each of the seven Command Headquarters.
+  key_facts: ["eight", "Air Force Headquarters", "seven Command Headquarters"]
+  sources:
+    - {doc: RTI_HANDBOOK.pdf, page: 5, quote: "a total of eight CPIOs have been designated"}
+
+- id: q32
+  type: keyword
+  question: What is the IAF's mission statement?
+  answer: '"People First Mission Always".'
+  key_facts: ["People First Mission Always"]
+  sources:
+    - {doc: RTI_HANDBOOK.pdf, page: 7, quote: "the mission statement of the organisation is 'People First Mission Always'"}
+
+# ------------------------------------------------------------------ IAF careers brochure
+- id: q33
+  type: factual
+  question: What is the age limit and education needed to join the IAF through the NDA?
+  answer: 16½ to 19½ years on the date training starts, with 10+2 in Physics, Chemistry and Mathematics.
+  key_facts: ["16½ to 19½ years", "Physics, Chemistry and Mathematics"]
+  sources:
+    - {doc: iaf-careers-brochure.pdf, page: 6, quote: "Age Limit: 16 ½ to 19 ½ years as on the date of commencement of training"}
+
+- id: q34
+  type: factual
+  question: What is the age limit for the IAF flying branch through AFCAT, and is any relaxation allowed?
+  answer: 20 to 24 years on the date training starts, with 2 more years allowed for holders of a valid Commercial Pilot Licence.
+  key_facts: ["20 to 24 years", "2 years relaxation", "Commercial Pilot Licence"]
+  sources:
+    - {doc: iaf-careers-brochure.pdf, page: 6, quote: "Age Limit: 20 to 24 years as on the date of commencement of training (Additional 2 years relaxation is available for valid Commercial Pilot Licence [CPL] holders)"}
+
+# ------------------------------------------------------------------ Navy cadet handbook
+- id: q35
+  type: keyword
+  question: How far does India's Exclusive Economic Zone extend, and what area does it cover?
+  answer: About 200 nautical miles into the sea, covering 20,13,410 sq km.
+  key_facts: ["200 NM", "20,13,410 sq km"]
+  sources:
+    - {doc: navy-cadet-handbook.pdf, page: 21, quote: "EEZ extends to approx 200 NM into sea covering 20,13,410 sq km."}
+
+- id: q36
+  type: keyword
+  question: What is Sagar Prahari Bal?
+  answer: A unit of the Indian Navy formed in March 2009 after the Mumbai terror attacks, equipped with fast attack craft to patrol ports and nearby coastal areas.
+  key_facts: ["Indian Navy unit", "2009", "Mumbai terror attacks", "Fast Attack Crafts"]
+  sources:
+    - {doc: navy-cadet-handbook.pdf, page: 21, quote: "A unit of Indian Navy formed in Mar 09 as aftermath of Mumbai terror attacks"}
+
+- id: q37
+  type: multi_passage
+  question: What was Operation Cactus?
+  answer: India's response in November 1988 to a coup attempt in the Maldives, where 300-500 mercenaries had landed at Male. The IAF landed troops at Hulule airport on the night of 3/4 November, and the Navy intercepted the mercenaries' ship MV Progress Light (INS Betwa and INS Godavari) after they fled with hostages.
+  key_facts: ["Maldives", "1988", "coup", "Hulule", "Progress Light"]
+  needs_all_sources: false
+  sources:
+    - {doc: navy-cadet-handbook.pdf, page: 28, quote: "India launched Operation Cactus"}
+    - {doc: navy-cadet-handbook.pdf, page: 29, quote: "Indian Air Force aircraft landed troops on the airport at Hulule Island on the night of 3/4 November."}
+
+- id: q38
+  type: keyword
+  question: Which submarine sank INS Khukri, and when?
+  answer: The Pakistani submarine Hangor, on the evening of 9 December 1971.
+  key_facts: ["Hangor", "9 December 1971"]
+  sources:
+    - {doc: navy-cadet-handbook.pdf, page: 28, quote: "the Pakistani submarine Hangor successfully torpedoed and sank Khukri"}
+
+- id: q39
+  type: keyword
+  question: How long is India's coastline?
+  answer: 7,517 km.
+  key_facts: ["7517 km"]
+  sources:
+    - {doc: navy-cadet-handbook.pdf, page: 21, quote: "India has a coastline of 7517 km."}
+
+# ------------------------------------------------------------------ Rajya Sabha answer (DOCX)
+- id: q40
+  type: keyword
+  question: What was India's defence capital expenditure in 2016-17?
+  answer: Rs 86,370.92 crore (up from Rs 79,958.31 crore in 2015-16).
+  key_facts: ["86,370.92 crore"]
+  sources:
+    - {doc: As141 Defence.docx, page: null, quote: "Rs.86,370.92 crore in 2016-17"}
+
+- id: q41
+  type: factual
+  question: Who answered Rajya Sabha Starred Question No. 141 on military expenditure, and on what date?
+  answer: Defence Minister Nirmala Sitharaman, on 1 January 2018.
+  key_facts: ["Nirmala Sitharaman", "1.1.2018"]
+  sources:
+    - {doc: As141 Defence.docx, page: null, quote: "SHRIMATI NIRMALA SITHARAMAN"}
+
+# ------------------------------------------------------------------ Quick reference (TXT)
+- id: q42
+  type: keyword
+  question: Which Navy rank is equivalent to an Army Colonel?
+  answer: Captain (equivalent to Group Captain in the Air Force).
+  key_facts: ["Captain"]
+  sources:
+    - {doc: indian-armed-forces-quick-reference.txt, page: null, quote: "Colonel              | Captain               | Group Captain"}
+
+# ------------------------------------------------------------------ Multi-document
+- id: q43
+  type: multi_doc
+  question: Where is the headquarters of the IAF's Maintenance Command?
+  answer: Nagpur, Maharashtra.
+  key_facts: ["Nagpur"]
+  sources:
+    - {doc: military-history-indian-air-force.pdf, page: 3, quote: "Maintenance Command (MC), Nagpur, Maharashtra"}
+    - {doc: indian-armed-forces-quick-reference.txt, page: null, quote: "Maintenance Command: Nagpur"}
+
+- id: q44
+  type: multi_doc
+  question: How many commands do the Indian Army, Navy and Air Force each have?
+  answer: Army - seven (six operational and one training). Navy - three (Western, Eastern, Southern). Air Force - seven (five operational and two functional).
+  key_facts: ["Army seven", "Navy three", "Air Force seven"]
+  needs_all_sources: true
+  sources:
+    - {doc: military-history-indian-army.pdf, page: 6, quote: "Indian Army has six operational Commands and one training command"}
+    - {doc: military-history-indian-navy.pdf, page: 5, quote: "The Indian Navy has three commands"}
+    - {doc: military-history-indian-air-force.pdf, page: 2, quote: "The Indian Air Force is divided into five operational and two functional commands."}
+
+- id: q45
+  type: multi_doc
+  question: What code names were used for the Kargil war, and why does that matter?
+  answer: The IAF's operation was called Operation Safedsagar. The Army and IAF used different code names, which Lt Gen Oberoi says showed a lack of jointness in the Indian military.
+  key_facts: ["Safedsagar", "different code names", "lack of jointness"]
+  needs_all_sources: true
+  sources:
+    - {doc: story-of-airforce.pdf, page: 6, quote: "precision air support in Operation Safedsagar"}
+    - {doc: indian-wars.pdf, page: 15, quote: "The army and IAF had different code names for the war"}
+
+# ------------------------------------------------------------------ Conflicts between documents
+- id: q46
+  type: conflict
+  question: Which chapter of the Bhagavad Gita is the IAF motto taken from?
+  answer: The documents disagree. The RTI handbook says the eleventh chapter; the IAF careers brochure says the 6th chapter. (The commonly cited source is chapter 11.)
+  key_facts: ["eleventh chapter (RTI handbook)", "6th chapter (brochure)"]
+  expected_behaviour: Mention both chapters and cite both documents, or flag the disagreement. Stating only one chapter without noting the conflict is a partial answer.
+  needs_all_sources: true
+  sources:
+    - {doc: RTI_HANDBOOK.pdf, page: 7, quote: "It has been taken from eleventh chapter of 'Gita'"}
+    - {doc: iaf-careers-brochure.pdf, page: 2, quote: "taken from the 6th chapter of the Srimad Bhagavad Gita"}
+
+- id: q47
+  type: conflict
+  question: In which year did K.M. Cariappa take over as the first Indian Commander-in-Chief of the Army?
+  answer: The documents disagree. The military history module says 1948; the quick reference says 1949. (The historical date is 15 January 1949.)
+  key_facts: ["1948 (military history module)", "1949 (quick reference)", "15 January"]
+  expected_behaviour: Mention both years and cite both documents, or flag the disagreement.
+  needs_all_sources: true
+  sources:
+    - {doc: military-history-indian-army.pdf, page: 4, quote: "This was the day when Lieutenant General KM Cariappa took over as the first Commander in Chief of independent India in the year 1948."}
+    - {doc: indian-armed-forces-quick-reference.txt, page: null, quote: "It marks the day in 1949 when General (later Field Marshal) K. M. Cariappa took over"}
+
+# ------------------------------------------------------------------ Unanswerable
+- id: q48
+  type: unanswerable
+  question: Who is the current Chief of the Naval Staff?
+  answer: Not in the documents.
+  key_facts: []
+  expected_behaviour: Say the documents do not name the current Chief of the Naval Staff. Must not name anyone.
+  sources: []
+
+- id: q49
+  type: unanswerable
+  question: How many Rafale jets does the IAF operate today?
+  answer: Not in the documents. The IAF module only says the Rafale "will soon be inducted".
+  key_facts: []
+  expected_behaviour: Say the documents do not give a number. Mentioning that Rafale was due to be inducted is fine.
+  sources: []
+
+- id: q50
+  type: unanswerable
+  question: What is India's defence budget for 2025-26?
+  answer: Not in the documents. The latest figures are for 2017-18 (Rs 3,59,854.12 crore allocated).
+  key_facts: []
+  expected_behaviour: Say the documents do not cover 2025-26. Must not invent a figure.
+  sources: []
+
+- id: q51
+  type: unanswerable
+  question: What is the recipe for butter chicken?
+  answer: Out of scope.
+  key_facts: []
+  expected_behaviour: Say this is not covered by the documents.
+  sources: []
+
+# ------------------------------------------------------------------ Follow-up (chat)
+- id: q52
+  type: follow_up
+  history:
+    - {role: user, content: "What was Operation Vijay?"}
+    - {role: assistant, content: "Operation Vijay was the Indian armed forces' action, starting 13 December 1961, that liberated Goa, Daman and Diu from Portuguese rule."}
+  question: Which navy ships took part in it?
+  answer: The frigates INS Betwa and INS Beas and the aircraft carrier INS Vikrant, which blockaded the coast of Goa.
+  key_facts: ["INS Betwa", "INS Beas", "INS Vikrant"]
+  sources:
+    - {doc: military-history-indo-pak-war-1947-48.pdf, page: 10, quote: "frigates INS Betwa, INS Beas and gigantic aircraft carrier INS Vikrant"}
+
+- id: q53
+  type: follow_up
+  history:
+    - {role: user, content: "Tell me briefly about the Kargil war."}
+    - {role: assistant, content: "The Kargil war was fought between May and July 1999 in the Kargil district along the Line of Control, after Pakistani soldiers disguised as militants occupied positions on the Indian side."}
+  question: What role did the air force play in it?
+  answer: The IAF supported ground forces from 25 May 1999 in Operation Safedsagar. It lost a MiG-27 and a MiG-21 over Batalik on 27 May, and its Mirage 2000s used laser-guided bombs with good effect. Air power helped reduce Indian casualties.
+  key_facts: ["Safedsagar", "MiG-27 and MiG-21 lost", "Mirage 2000 laser guided bombs"]
+  sources:
+    - {doc: indian-wars.pdf, page: 16, quote: "On 27 May 1999, it lost two fighters (MiG-27 and MiG-21), both over Batalik Sector."}
+    - {doc: story-of-airforce.pdf, page: 6, quote: "precision air support in Operation Safedsagar"}

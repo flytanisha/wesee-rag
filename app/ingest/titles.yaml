@@ -1,0 +1,15 @@
+# Human-readable titles shown in citations and used in the embedding prefix
+# ("title: <title> | text: <chunk>"). Keyed by doc_id (file name, lower-case, non-alphanumerics -> "-").
+# Documents not listed here get a title made from the file name.
+as141-defence: "Rajya Sabha Starred Question No. 141 (1 Jan 2018): Military Expenditure on Maintenance and Modernisation"
+india-2004: "Indian Army Doctrine, Part I (Army Training Command, October 2004)"
+rti-handbook: "Indian Air Force Suo-Motu Disclosure under the RTI Act, 2005 (July 2025)"
+iaf-careers-brochure: "Indian Air Force Careers Brochure"
+indian-armed-forces-quick-reference: "Indian Armed Forces - Quick Reference"
+indian-wars: "India's Wars since Independence: A Concise History (Lt Gen Vijay Oberoi)"
+military-history-indian-air-force: "Military History, Lesson 15: The Indian Air Force"
+military-history-indian-army: "Military History, Lesson 13: Indian Army"
+military-history-indian-navy: "Military History, Lesson 14: Indian Navy"
+military-history-indo-pak-war-1947-48: "Military History, Lesson 16: Indo-Pakistan War 1947-1948"
+navy-cadet-handbook: "Cadet's Handbook (Navy), Specialised Subject JD/JW"
+story-of-airforce: "The Story of the Indian Air Force: A Journey Through Time (Ministry of Defence, 2024)"
