@@ -6,7 +6,7 @@
 #
 # Output: deploy/bundle/wesee-rag-<version>.tar.gz (+ .sha256) containing
 #   images/wesee-rag-images.tar   backend + frontend images (podman load / docker load)
-#   wesee.sh, compose.yaml, .env.example, INSTALL.md, DEPLOYMENT-PLAN.md
+#   wesee.sh, compose.yaml, .env.example, README.md, INSTALL.md, DEPLOYMENT-PLAN.md
 #   documents/                    the Navy documents (from data/navy_docs)
 #   certs/, models/               empty folders for the site's CA certificates and the embedding model
 #
@@ -58,7 +58,7 @@ rm -rf "$OUT" "$OUT.tar.gz" "$OUT.tar.gz.sha256"
 mkdir -p "$OUT/images" "$OUT/documents" "$OUT/certs" "$OUT/models"
 podman save -m -o "$OUT/images/wesee-rag-images.tar" \
   "localhost/wesee-rag-backend:$VERSION" "localhost/wesee-rag-frontend:$VERSION"
-cp deploy/wesee.sh deploy/compose.yaml deploy/INSTALL.md deploy/DEPLOYMENT-PLAN.md "$OUT/"
+cp README.md deploy/wesee.sh deploy/compose.yaml deploy/INSTALL.md deploy/DEPLOYMENT-PLAN.md "$OUT/"
 chmod +x "$OUT/wesee.sh"
 sed "s/__VERSION__/$VERSION/" deploy/site.env.example > "$OUT/.env.example"
 find "$DOCS_DIR" -maxdepth 1 -type f \( -iname '*.pdf' -o -iname '*.docx' -o -iname '*.txt' \) \

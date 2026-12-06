@@ -122,7 +122,8 @@ To add documents, use **Upload** in the web page's Library tab, or upload them t
 - the web image (nginx, which forwards `/api` to the backend);
 - the documents in `data/navy_docs/`;
 - the `wesee.sh` script for load / up / check / seed / status / logs / down;
-- `compose.yaml`, an on-prem `.env.example`, and the install guide.
+- `compose.yaml` and an on-prem `.env.example`;
+- this README, the install guide (`INSTALL.md`) and the deployment plan (`DEPLOYMENT-PLAN.md`).
 
 At the site, the embedding model is mounted from disk, and Milvus, object storage and watsonx.ai (Software Hub) are reached through `.env`. See [deploy/INSTALL.md](deploy/INSTALL.md) and [deploy/DEPLOYMENT-PLAN.md](deploy/DEPLOYMENT-PLAN.md).
 

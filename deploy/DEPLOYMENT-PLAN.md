@@ -38,6 +38,8 @@ We deliver **one `.tar.gz` bundle**. It holds the container images, the Navy doc
 | `documents/` | The 12 public Navy / defence documents to load | ~62 MB |
 | `.env.example` | Every setting, with no credentials | — |
 | `INSTALL.md` | Step-by-step install and check | — |
+| `DEPLOYMENT-PLAN.md` | This document: what is used and assumed | — |
+| `README.md` | Project overview: how the chatbot works, settings, local development | — |
 
 **Not shipped:**
 

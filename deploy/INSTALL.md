@@ -50,9 +50,12 @@ images/               the two container images (backend, web page)
 documents/            the Navy documents to load
 certs/                put CA certificates here if needed
 models/               put the embedding model folder here (or point to it in .env)
+README.md             project overview: how the chatbot works, settings, local development
 INSTALL.md            this guide
 DEPLOYMENT-PLAN.md    what is used and assumed
 ```
+
+`.env.example` starts with a dot, so `ls` and file browsers hide it; use `ls -a` to see it.
 
 ## 2. Load the images
 
