@@ -63,8 +63,14 @@ def ensure_collection(dim: int, drop: bool = False) -> None:
     c.create_collection(name, schema=schema, index_params=idx)
 
 
+def exists() -> bool:
+    return client().has_collection(collection())
+
+
 def doc_etags() -> dict[str, str]:
     """doc_id -> etag of what is currently indexed (reads chunk 0 of each document)."""
+    if not exists():  # fresh Milvus: nothing indexed yet
+        return {}
     rows = client().query(collection(), filter="chunk_index == 0", output_fields=["doc_id", "etag"], limit=10000,
                           consistency_level="Strong")  # must see uploads / deletes that just happened
     return {r["doc_id"]: r["etag"] for r in rows}
@@ -92,7 +98,16 @@ def get_chunks(chunk_ids: list[str]) -> list[dict]:
     return client().query(collection(), filter=f"chunk_id in [{ids}]", output_fields=OUTPUT_FIELDS)
 
 
+def doc_chunks(doc_id: str) -> list[dict]:
+    """Every chunk of one document, in reading order (for summaries)."""
+    rows = client().query(collection(), filter=f'doc_id == "{doc_id}"', output_fields=OUTPUT_FIELDS + ["chunk_index"],
+                          limit=16384)
+    return sorted(rows, key=lambda r: r["chunk_index"])
+
+
 def list_documents() -> list[dict]:
+    if not exists():  # fresh Milvus: show an empty library instead of failing
+        return []
     rows = client().query(collection(), filter="chunk_index == 0",
                           output_fields=["doc_id", "title", "source_path", "doc_type"], limit=10000,
                           consistency_level="Strong")  # the library must reflect uploads / deletes right away

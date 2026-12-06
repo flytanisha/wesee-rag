@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -13,6 +13,9 @@ class ChatRequest(BaseModel):
     mode: Literal["dense", "sparse", "hybrid"] | None = Field(None, description="Default: hybrid")
     top_k: int | None = Field(None, ge=1, le=20)
     rerank: bool | None = Field(None, description="Rerank with the watsonx.ai rerank model")
+    doc_ids: list[Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,127}$")]] | None = Field(
+        None, max_length=5, description="Answer only from these documents (@ mentions). "
+                                        "With a summary request, summarises them.")
 
 
 class Citation(BaseModel):
@@ -39,7 +42,7 @@ class RetrievedChunk(BaseModel):
     page_start: int | None = None
     page_end: int | None = None
     section: str | None = None
-    score: float
+    score: float | None = None  # None for summary passages (picked by position, not similarity)
     dense_rank: int | None = None
     dense_score: float | None = None
     sparse_rank: int | None = None

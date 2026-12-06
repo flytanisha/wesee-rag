@@ -62,7 +62,11 @@ def check_config() -> None:
         "s3": ("s3_endpoint", "s3_access_key", "s3_secret_key", "s3_bucket"),
         "watsonx": ("watsonx_url", "watsonx_apikey"),
     }
-    if not Path(".env").exists():
+    if Path(".env").exists():
+        record("config", "PASS", "settings from .env (environment variables override it)")
+    elif S.milvus_host or S.s3_endpoint or S.watsonx_url:
+        record("config", "PASS", "settings from environment variables (e.g. the container's --env-file)")
+    else:
         record("config", "WARN", ".env not found - copy .env.example to .env and fill it in")
     for g, fields in groups.items():
         m = missing(*fields)
@@ -170,7 +174,7 @@ def check_milvus_rest() -> None:
     import requests
 
     tcp_open(S.milvus_host, S.milvus_rest_port)
-    # On TechZone watsonx.data this port is Milvus's HTTP port (internal 9091: health/metrics)
+    # On watsonx.data this port is Milvus's HTTP port (internal 9091: health/metrics)
     # behind basic auth. The v2 REST API is not served here; the app uses gRPC, so REST is optional.
     base = S.milvus_rest_base
     verify = S.milvus_server_pem_path or True
@@ -206,7 +210,7 @@ def check_s3() -> None:
         aws_secret_access_key=S.s3_secret_key.get_secret_value(),
         region_name=S.s3_region,
         verify=S.s3_verify_ssl,
-        # MinIO: path-style URLs (endpoint/bucket/key), not bucket.endpoint
+        # S3-compatible (COS / MinIO): path-style URLs (endpoint/bucket/key), not bucket.endpoint
         config=Config(s3={"addressing_style": "path"}, signature_version="s3v4"),
     )
     s3.head_bucket(Bucket=S.s3_bucket)

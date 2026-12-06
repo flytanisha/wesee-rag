@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from app.generate.llm import get_llm
 from app.generate.prompts import (ANSWER_SYSTEM, ANSWER_USER, NO_ANSWER, REWRITE_SYSTEM, REWRITE_USER,
-                                  format_passages)
+                                  SUMMARY_SYSTEM, SUMMARY_USER, format_passages)
 
 _CITE_ANY = re.compile(r"\[(\s*S\d+\s*(?:[,;]\s*S?\d+\s*)*)\]|\(?\b(?:[Ss]ource |[Pp]assage )?S(\d{1,2})\b(?!-)\)?")
 _NUM = re.compile(r"\d+")
@@ -80,14 +80,16 @@ def _uncited_sentences(text: str) -> int:
     return sum(1 for s in sents if not re.search(r"\[\d+\]", s))
 
 
-def generate_answer(question: str, chunks: list[dict]) -> Answer:
+def generate_answer(question: str, chunks: list[dict], summary: bool = False) -> Answer:
+    """summary=True: chunks span whole documents in reading order; use the summary prompt."""
     t = time.perf_counter()
     if not chunks:
         return Answer(text=NO_ANSWER, raw="", answered=False, citations=[])
+    system, user = (SUMMARY_SYSTEM, SUMMARY_USER) if summary else (ANSWER_SYSTEM, ANSWER_USER)
     raw = get_llm().chat([
-        {"role": "system", "content": ANSWER_SYSTEM},
-        {"role": "user", "content": ANSWER_USER.format(passages=format_passages(chunks), question=question)},
-    ])
+        {"role": "system", "content": system},
+        {"role": "user", "content": user.format(passages=format_passages(chunks), question=question)},
+    ], max_tokens=1200 if summary else 800)
     timings = {"llm_ms": round((time.perf_counter() - t) * 1000)}
     if not raw or raw.strip().rstrip(".").lower() == NO_ANSWER.rstrip(".").lower():
         return Answer(text=NO_ANSWER, raw=raw, answered=False, citations=[], timings=timings)

@@ -127,7 +127,8 @@ export class ChatApi {
     return r.json() as Promise<T>;
   }
 
-  chat(message: string, sessionId?: string, opts: { mode?: Mode; top_k?: number } = {}) {
+  /** doc_ids: answer only from these documents (the @ mentions). */
+  chat(message: string, sessionId?: string, opts: { mode?: Mode; top_k?: number; doc_ids?: string[] } = {}) {
     return this.req<ChatResponse>("/chat", {
       method: "POST",
       body: JSON.stringify({ message, session_id: sessionId, ...opts }),

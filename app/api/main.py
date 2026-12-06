@@ -41,8 +41,16 @@ async def lifespan(_: FastAPI):
     # load the embedding model once at startup so the first question is not slow
     from app.embed.embedder import get_embedder
     t = time.perf_counter()
-    get_embedder().embed_query("warm up")
+    emb = get_embedder()
+    emb.embed_query("warm up")
     log.info("embedding model ready in %.1fs", time.perf_counter() - t)
+    # create the collection (named by MILVUS_COLLECTION) on whatever Milvus .env points to, if it is missing
+    try:
+        created = not milvus.exists()
+        milvus.ensure_collection(emb.dim)
+        log.info("milvus collection '%s' %s", milvus.collection(), "created" if created else "found")
+    except Exception as e:  # keep the API up so the error is visible in responses, not a crash loop
+        log.error("could not prepare milvus collection: %s: %s", type(e).__name__, e)
     yield
 
 
@@ -50,7 +58,7 @@ app = FastAPI(
     title="WESEE Document Chatbot",
     version="0.1.0",
     description="RAG over watsonx.data documents: EmbeddingGemma 2 + Milvus hybrid search + "
-                "Llama 4 Maverick on watsonx.ai, with validated citations and a retrieval trace.",
+                "Llama 3.3 70B on watsonx.ai, with validated citations and a retrieval trace.",
     lifespan=lifespan,
 )
 
@@ -76,7 +84,8 @@ async def access_log(request: Request, call_next):
 async def post_chat(req: ChatRequest):
     """Ask a question. Pass the returned session_id back to continue the conversation."""
     try:
-        return await run_in_threadpool(chat.ask, req.message, req.session_id, req.mode, req.top_k, req.rerank)
+        return await run_in_threadpool(chat.ask, req.message, req.session_id, req.mode, req.top_k, req.rerank,
+                                     doc_ids=req.doc_ids)
     except Exception as e:
         log.exception("chat failed")
         raise HTTPException(502, f"answer generation failed: {type(e).__name__}: {e}") from e
@@ -253,7 +262,7 @@ def delete_document(doc_id: str):
 
 @app.post("/documents/sync", tags=["uploads"])
 def sync_documents():
-    """Bring the index in line with the bucket (for files added or removed directly in MinIO).
+    """Bring the index in line with the bucket (for files added or removed directly in the bucket).
 
     New or changed files are indexed in the background, like uploads; files no longer in the bucket are removed
     from the index. A file that already failed to index is not retried until it changes.

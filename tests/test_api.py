@@ -17,7 +17,7 @@ CHUNKS = [
 ]
 
 
-def fake_ask(message, session_id=None, mode=None, top_k=None, rerank=None):
+def fake_ask(message, session_id=None, mode=None, top_k=None, rerank=None, doc_ids=None):
     return {
         "request_id": "r1", "session_id": session_id or "s1", "timestamp": "2026-12-01T00:00:00Z",
         "question": message, "standalone_question": message, "answer": "Answer [1].", "answered": True,

@@ -23,3 +23,7 @@ naval_pdf_milvus_ingestion.ipynb
 
 # personal command notes (contains keys)
 .sh
+
+# container build staging + delivery bundles
+deploy/.build/
+deploy/bundle/

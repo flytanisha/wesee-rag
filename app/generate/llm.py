@@ -1,4 +1,4 @@
-"""LLM client behind one interface: watsonx.ai chat (Llama 4 Maverick by default)."""
+"""LLM client behind one interface: watsonx.ai chat (Llama 3.3 70B by default)."""
 
 from __future__ import annotations
 

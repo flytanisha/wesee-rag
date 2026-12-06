@@ -394,7 +394,7 @@ export default function DocumentLibrary({ apiUrl, onAsk }: { apiUrl: string; onA
     .filter((j) => (j.title || j.filename).toLowerCase().includes(q));
   const shown = (docs ?? []).filter((d) => d.title.toLowerCase().includes(q)).sort((a, b) => a.title.localeCompare(b.title));
 
-  // pick up files added, changed or removed directly in the bucket (e.g. through MinIO), then reload
+  // pick up files added, changed or removed directly in the bucket (e.g. through the COS console), then reload
   const refresh = async () => {
     setRefreshing(true);
     try {

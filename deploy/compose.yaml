@@ -1,0 +1,32 @@
+# WESEE document chatbot - run with:  podman compose up -d
+# Every setting comes from .env next to this file (see .env.example).
+
+services:
+  backend:
+    image: localhost/wesee-rag-backend:${WESEE_VERSION:-latest}
+    env_file: .env
+    environment:
+      EMBED_MODEL_ID: /models/embedding      # the folder below, mounted read-only
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - ${EMBED_MODEL_DIR:-./models/embeddinggemma-2}:/models/embedding:ro,z
+      - ./documents:/app/documents:ro,z      # the Navy documents loaded by scripts/seed.py
+      - ./certs:/certs:ro,z                  # CA certificates, if the site uses its own (see .env)
+      - wesee-logs:/app/logs                 # answer evidence log
+      - wesee-reports:/app/reports           # ingestion reports
+      - wesee-cache:/app/data/cache          # parsed-document cache
+    restart: unless-stopped
+
+  frontend:
+    image: localhost/wesee-rag-frontend:${WESEE_VERSION:-latest}
+    depends_on:
+      - backend
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  wesee-logs:
+  wesee-reports:
+  wesee-cache:

@@ -1,0 +1,23 @@
+# keep the image build context small and free of secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.crt
+.sh
+.git/
+.venv/
+**/__pycache__/
+.pytest_cache/
+.bob/
+data/
+reports/
+logs/
+dist/
+eval/
+tests/
+web/node_modules/
+web/dist/
+web/dist-widget/
+web/.env
+deploy/bundle/

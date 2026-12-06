@@ -1,13 +1,12 @@
 [project]
 name = "wesee-rag"
 version = "0.1.0"
-description = "Document chatbot (RAG) over watsonx.data: EmbeddingGemma 2 + Milvus + Llama 4 Maverick on watsonx.ai"
+description = "Document chatbot (RAG) over watsonx.data: EmbeddingGemma 2 + Milvus + Llama 3.3 70B on watsonx.ai"
 requires-python = ">=3.11,<3.14"
 dependencies = [
     # config
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
-    "python-dotenv>=1.0",
     # documents + eval data
     "pypdf>=5.0",
     "python-docx>=1.1",
@@ -22,12 +21,11 @@ dependencies = [
     "torch>=2.4",
     # LLM on watsonx.ai
     "ibm-watsonx-ai>=1.3",
-    # API + UI
+    # API + document parsing + uploads
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
-    "streamlit>=1.40",
     "docling>=2.40",
-    "opencv-python-headless>=4.9",
+    "opencv-python-headless>=4.9",   # imported by docling's table model (cv2) but not declared by docling: do not remove
     "python-multipart>=0.0.34",
 ]
 

@@ -184,6 +184,14 @@
 .dc-source-body { display: flex; flex-direction: column; min-width: 0; }
 .dc-source-title { font-size: 13px; font-weight: 550; line-height: 1.35; }
 .dc-source-meta { font-size: 12px; color: var(--dc-muted); }
+.dc-passages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.dc-passages-label { font-size: 12px; color: var(--dc-muted); }
+.dc-passage-tab {
+  padding: 3px 9px; border: 1px solid var(--dc-border); border-radius: 999px;
+  background: var(--dc-bg); font-size: 12px;
+}
+.dc-passage-tab:hover { border-color: var(--dc-accent); }
+.dc-passage-tab.dc-active { background: var(--dc-accent-soft); border-color: var(--dc-accent); color: var(--dc-accent) !important; font-weight: 600; }
 .dc-rewrite { margin-top: 8px; font-size: 12px; color: var(--dc-muted); }
 
 .dc-thinking { display: flex; align-items: center; gap: 10px; color: var(--dc-muted); }
@@ -194,7 +202,43 @@
 @keyframes dc-blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 
 /* ---------- composer ---------- */
-.dc-compose { display: flex; align-items: flex-end; gap: 8px; padding: 12px 12px 6px; border-top: 1px solid var(--dc-border); background: var(--dc-bg); }
+/* ---------- @ document picker and chips ---------- */
+.dc-compose-wrap { position: relative; flex: none; border-top: 1px solid var(--dc-border); background: var(--dc-bg); }
+.dc-mention {
+  position: absolute; left: 10px; right: 10px; bottom: calc(100% + 6px); z-index: 3;
+  max-height: 260px; overflow-y: auto; padding: 6px;
+  background: var(--dc-bg); border: 1px solid var(--dc-border); border-radius: 10px; box-shadow: var(--dc-shadow);
+  animation: dc-drop 0.12s ease-out;
+}
+.dc-mention-head { padding: 4px 8px 6px; font-size: 11px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--dc-muted); }
+.dc-mention-empty { padding: 8px; font-size: 13px; color: var(--dc-muted); }
+.dc-mention-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; margin: 0;
+  border: 0; border-radius: 7px; background: transparent; text-align: left; font-size: 13px;
+}
+.dc-mention-item.dc-active { background: var(--dc-accent-soft); color: var(--dc-accent) !important; }
+.dc-mention-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px 0; }
+.dc-chips-label { font-size: 11px; color: var(--dc-muted); }
+.dc-chip {
+  display: inline-flex; align-items: center; gap: 2px; max-width: 100%;
+  padding: 2px 2px 2px 8px; border-radius: 999px;
+  background: var(--dc-accent-soft); color: var(--dc-accent); font-size: 12px; font-weight: 600;
+}
+.dc-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+.dc-chip button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--dc-accent) !important; }
+.dc-chip button:hover { background: var(--dc-accent); color: var(--dc-accent-ink) !important; }
+.dc-at-btn {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  border: 1px solid var(--dc-border); border-radius: 10px; background: var(--dc-surface);
+  color: var(--dc-accent) !important; font-weight: 700; font-size: 16px !important;
+}
+.dc-at-btn:hover, .dc-at-btn[aria-expanded="true"] { background: var(--dc-accent-soft); border-color: var(--dc-accent); }
+.dc-msg-docs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.dc-msg-doc { padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); font-size: 12px; font-weight: 600; }
+.dc-catalog-at { display: inline-block; margin-left: 8px; font-size: 11px; color: var(--dc-muted); }
+
+.dc-compose { display: flex; align-items: flex-end; gap: 8px; padding: 12px 12px 6px; background: var(--dc-bg); }
 .dc-compose textarea {
   flex: 1; resize: none; max-height: 120px; min-height: 40px;
   padding: 9px 12px; border: 1px solid var(--dc-border); border-radius: 10px;

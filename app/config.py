@@ -2,12 +2,20 @@
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _strip(cls, data):
+        """Drop stray spaces around values: podman --env-file / docker keep them, .env parsing does not."""
+        if isinstance(data, dict):
+            return {k: v.strip() if isinstance(v, str) else v for k, v in data.items()}
+        return data
 
     # Milvus (watsonx.data)
     milvus_host: str = ""
@@ -44,14 +52,14 @@ class Settings(BaseSettings):
     watsonx_apikey: SecretStr = SecretStr("")
     watsonx_project_id: str = ""
     watsonx_space_id: str = ""
-    watsonx_model_id: str = "meta-llama/llama-4-maverick-17b-128e-instruct-fp8"
+    watsonx_model_id: str = "meta-llama/llama-3-3-70b-instruct"
     watsonx_username: str = ""
     watsonx_instance_id: str = ""
     watsonx_version: str = ""
     watsonx_verify_ssl: bool = True
     watsonx_rerank_model_id: str = "ibm/slate-125m-english-rtrvr-v2"
     # Evaluation judge: a different model from the answering LLM to reduce self-preference bias
-    eval_judge_model_id: str = "meta-llama/llama-3-3-70b-instruct"
+    eval_judge_model_id: str = "mistralai/mistral-small-3-1-24b-instruct-2503"
 
     # Retrieval defaults
     retrieval_mode: str = "hybrid"        # dense | sparse | hybrid

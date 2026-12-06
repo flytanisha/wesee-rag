@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChatApi, type ChatResponse, type Citation, type Mode } from "./api";
+import { ChatApi, type ChatResponse, type Citation, type DocumentInfo, type Mode } from "./api";
 
 export interface ChatWidgetProps {
   /** FastAPI base URL, e.g. http://localhost:8000 */
@@ -21,69 +21,53 @@ export interface ChatWidgetProps {
   listen?: boolean;
 }
 
+interface DocRef {
+  doc_id: string;
+  title: string;
+}
+
 interface Msg {
   id: string;
   role: "user" | "assistant";
   text: string;
+  /** documents the question was scoped to with @ */
+  docs?: DocRef[];
   result?: ChatResponse;
   error?: boolean;
 }
 
-export interface CatalogGroup {
-  category: string;
-  questions: string[];
+/** A catalog entry that needs a document: picking it fills the prompt and asks the visitor to @ a document. */
+export interface CatalogItem {
+  label: string;
+  prompt: string;
+  pickDocument?: boolean;
 }
 
-/** Questions the documents can answer, grouped for browsing (from eval/questions.yaml). */
+export interface CatalogGroup {
+  category: string;
+  questions: (string | CatalogItem)[];
+}
+
+/** A short starter set; the "Summaries" entries work with whichever documents are indexed. */
 export const DEFAULT_CATALOG: CatalogGroup[] = [
-  { category: "Army", questions: [
-    "What is the motto of the Indian Army?",
-    "How many soldiers are in an Indian Army platoon, and how is a platoon divided?",
-    "What are the Indian Army's T-72 and T-90 tanks called?",
-    "Which principle of war does the Indian Army Doctrine add to the widely accepted ones?",
-    "What are the seven forms of Information Warfare in the Army Doctrine?",
-    "How does the Indian Army Doctrine define a proxy war?",
+  { category: "Summaries", questions: [
+    { label: "Summarise a document", prompt: "Summarise this document.", pickDocument: true },
+    { label: "Key points of a document", prompt: "What are the key points of this document?", pickDocument: true },
+    { label: "What a document covers and who it is for", prompt: "What does this document cover, and who is it useful for?", pickDocument: true },
   ] },
   { category: "Navy", questions: [
-    "Who was the first Indian Commander-in-Chief of the Indian Navy?",
-    "Why is Navy Day celebrated on 4 December?",
-    "Which helicopter gives airborne early warning cover to the Indian Navy's fleet?",
     "What is Sagar Prahari Bal?",
-    "Which submarine sank INS Khukri, and when?",
+    "Which helicopter gives airborne early warning cover to the Indian Navy's fleet?",
     "Which Navy rank is equivalent to an Army Colonel?",
   ] },
-  { category: "Air Force", questions: [
-    "How many aircraft are in an IAF fighter squadron, and what rank commands it?",
-    "When did the IAF's first operational flight take place, and with what aircraft?",
-    "What is the IAF's mission statement?",
-    "Which chapter of the Bhagavad Gita is the IAF motto taken from?",
-    "What is the Integrated Space Cell?",
-    "Where is the headquarters of the IAF's Maintenance Command?",
-  ] },
-  { category: "Wars and operations", questions: [
-    "When did Maharaja Hari Singh sign the Instrument of Accession?",
-    "What was Operation Polo and when did it begin?",
-    "What was Operation Gibraltar?",
-    "Why was the Battle of Assal Uttar called the \"graveyard of Pakistani armour\"?",
-    "How many Pakistani prisoners of war did India take in 1971, and what happened to them?",
-    "What was Operation Cactus?",
-    "What was Pakistan's code name for the Kargil infiltration, and what were its aims?",
-  ] },
-  { category: "RTI and careers", questions: [
-    "What fee do I pay to send an RTI application to the IAF by post, and how?",
-    "How many RTI applications did the IAF process in 2024?",
-    "How many CPIOs has the IAF designated for the RTI Act, and where are they?",
-    "What is the age limit and education needed to join the IAF through the NDA?",
-    "What is the age limit for the IAF flying branch through AFCAT, and is any relaxation allowed?",
-  ] },
-  { category: "Facts and figures", questions: [
+  { category: "Maritime facts", questions: [
     "How long is India's coastline?",
     "How far does India's Exclusive Economic Zone extend, and what area does it cover?",
-    "How long is India's border with China, and which sectors is it divided into?",
-    "What was India's defence capital expenditure in 2016-17?",
-    "How many commands do the Indian Army, Navy and Air Force each have?",
+    "What was Operation Cactus?",
   ] },
 ];
+
+const MAX_DOCS = 5;
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -108,20 +92,74 @@ const pages = (c: { page_start?: number | null; page_end?: number | null }) =>
 
 const docType = (path: string) => (path.split(".").pop() || "").toUpperCase();
 
+/* ---------- sources: one entry per document, each with the passages cited from it ---------- */
+
+interface SourceGroup {
+  num: number;            // number shown in the answer and on the card
+  doc_id: string;
+  title: string;
+  source_path: string;
+  cites: Citation[];      // passages cited from this document, in page order
+}
+
+const pageOf = (c: Citation) => (c.page_start != null && c.page_start > 0 ? c.page_start : Number.MAX_SAFE_INTEGER);
+
+/** Groups passage citations by document, numbered in order of first mention. */
+function groupSources(citations: Citation[]): { groups: SourceGroup[]; byCite: Map<number, SourceGroup> } {
+  const groups: SourceGroup[] = [];
+  const byDoc = new Map<string, SourceGroup>();
+  const byCite = new Map<number, SourceGroup>();
+  for (const c of [...citations].sort((a, b) => a.n - b.n)) {
+    let g = byDoc.get(c.doc_id);
+    if (!g) {
+      g = { num: groups.length + 1, doc_id: c.doc_id, title: c.title, source_path: c.source_path, cites: [] };
+      groups.push(g);
+      byDoc.set(c.doc_id, g);
+    }
+    g.cites.push(c);
+    byCite.set(c.n, g);
+  }
+  for (const g of groups) g.cites.sort((a, b) => pageOf(a) - pageOf(b) || a.n - b.n);
+  return { groups, byCite };
+}
+
+/** "p. 21", "pp. 21–22", "pp. 4, 9, 12" across a document's cited passages. */
+function groupPages(g: SourceGroup): string {
+  const ps = [...new Set(g.cites.flatMap((c) => {
+    if (c.page_start == null || c.page_start < 1) return [];
+    const end = c.page_end && c.page_end > c.page_start ? c.page_end : c.page_start;
+    return Array.from({ length: Math.min(end - c.page_start + 1, 50) }, (_, i) => c.page_start! + i);
+  }))].sort((a, b) => a - b);
+  if (!ps.length) return "";
+  if (ps.length === 1) return `p. ${ps[0]}`;
+  const contiguous = ps.every((p, i) => i === 0 || p === ps[i - 1] + 1);
+  return contiguous ? `pp. ${ps[0]}–${ps[ps.length - 1]}` : `pp. ${ps.join(", ")}`;
+}
+
 /* ---------- answer text: paragraphs, bullets, **bold**, [n] citation chips ---------- */
 
-function inline(text: string, onCite: (n: number) => void, cited: Set<number>): ReactNode[] {
+type CiteHandler = (c: Citation, g: SourceGroup) => void;
+
+function inline(text: string, onCite: CiteHandler, byN: Map<number, Citation>, byCite: Map<number, SourceGroup>): ReactNode[] {
   const out: ReactNode[] = [];
+  let lastGroup: number | null = null; // collapse "[1][2]" when both passages are from the same document
   text.split(/(\[\d+\]|\*\*[^*]+\*\*)/g).forEach((part, i) => {
     const cite = part.match(/^\[(\d+)\]$/);
-    if (cite && cited.has(Number(cite[1]))) {
-      const n = Number(cite[1]);
+    const c = cite ? byN.get(Number(cite[1])) : undefined;
+    const g = c ? byCite.get(c.n) : undefined;
+    if (c && g) {
+      if (lastGroup === g.num) return;
+      lastGroup = g.num;
       out.push(
-        <button key={i} className="dc-cite" onClick={() => onCite(n)} aria-label={`Show source ${n}`}>
-          {n}
+        <button key={i} className="dc-cite" onClick={() => onCite(c, g)} aria-label={`Show source ${g.num}: ${g.title}`}>
+          {g.num}
         </button>,
       );
-    } else if (/^\*\*[^*]+\*\*$/.test(part)) {
+      return;
+    }
+    if (cite) return; // a citation number that does not resolve: drop it
+    if (part) lastGroup = null;
+    if (/^\*\*[^*]+\*\*$/.test(part)) {
       out.push(<strong key={i}>{part.slice(2, -2)}</strong>);
     } else if (part) {
       out.push(<Fragment key={i}>{part}</Fragment>);
@@ -130,13 +168,15 @@ function inline(text: string, onCite: (n: number) => void, cited: Set<number>): 
   return out;
 }
 
-function AnswerText({ text, citations, onCite }: { text: string; citations: Citation[]; onCite: (n: number) => void }) {
-  const cited = useMemo(() => new Set(citations.map((c) => c.n)), [citations]);
+function AnswerText({ text, citations, byCite, onCite }: {
+  text: string; citations: Citation[]; byCite: Map<number, SourceGroup>; onCite: CiteHandler;
+}) {
+  const byN = useMemo(() => new Map(citations.map((c) => [c.n, c])), [citations]);
   const blocks: ReactNode[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
   const flush = () => {
     if (!list) return;
-    const items = list.items.map((it, i) => <li key={i}>{inline(it, onCite, cited)}</li>);
+    const items = list.items.map((it, i) => <li key={i}>{inline(it, onCite, byN, byCite)}</li>);
     blocks.push(list.ordered ? <ol key={blocks.length}>{items}</ol> : <ul key={blocks.length}>{items}</ul>);
     list = null;
   };
@@ -152,7 +192,7 @@ function AnswerText({ text, citations, onCite }: { text: string; citations: Cita
       list.items.push((bullet || numbered)![1]);
     } else if (line.trim()) {
       flush();
-      blocks.push(<p key={blocks.length}>{inline(line.replace(/^#+\s*/, ""), onCite, cited)}</p>);
+      blocks.push(<p key={blocks.length}>{inline(line.replace(/^#+\s*/, ""), onCite, byN, byCite)}</p>);
     }
   }
   flush();
@@ -177,7 +217,15 @@ function Thinking() {
   );
 }
 
-function SourceViewer({ api, cite, onClose }: { api: ChatApi; cite: Citation; onClose: () => void }) {
+interface OpenSource {
+  cite: Citation;
+  group: SourceGroup;
+}
+
+function SourceViewer({ api, source, onPick, onClose }: {
+  api: ChatApi; source: OpenSource; onPick: (c: Citation) => void; onClose: () => void;
+}) {
+  const { cite, group } = source;
   const [linkError, setLinkError] = useState("");
   const [opening, setOpening] = useState(false);
   const isPdf = cite.source_path.toLowerCase().endsWith(".pdf");
@@ -200,12 +248,12 @@ function SourceViewer({ api, cite, onClose }: { api: ChatApi; cite: Citation; on
   };
 
   return (
-    <div className="dc-viewer" role="dialog" aria-label={`Source ${cite.n}`}>
+    <div className="dc-viewer" role="dialog" aria-label={`Source ${group.num}`}>
       <div className="dc-viewer-head">
         <button className="dc-icon-btn" onClick={onClose} aria-label="Back to chat">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
-        <span className="dc-viewer-label">Source {cite.n}</span>
+        <span className="dc-viewer-label">Source {group.num}</span>
       </div>
       <div className="dc-viewer-body">
         <h3>{cite.title}</h3>
@@ -214,6 +262,22 @@ function SourceViewer({ api, cite, onClose }: { api: ChatApi; cite: Citation; on
           {pages(cite) && <span>{pages(cite)}</span>}
           {cite.section && <span className="dc-section">{cite.section}</span>}
         </div>
+        {group.cites.length > 1 && (
+          <div className="dc-passages" role="tablist" aria-label="Cited passages from this document">
+            <span className="dc-passages-label">{group.cites.length} cited passages:</span>
+            {group.cites.map((c, i) => (
+              <button
+                key={c.chunk_id}
+                role="tab"
+                aria-selected={c.chunk_id === cite.chunk_id}
+                className={`dc-passage-tab ${c.chunk_id === cite.chunk_id ? "dc-active" : ""}`}
+                onClick={() => onPick(c)}
+              >
+                {pages(c) || `Passage ${i + 1}`}
+              </button>
+            ))}
+          </div>
+        )}
         <blockquote className="dc-passage">{cite.text}</blockquote>
         <div className="dc-trace">
           Retrieved at rank {cite.retrieval_rank ?? "–"} · chunk <code>{cite.chunk_id}</code>
@@ -229,8 +293,9 @@ function SourceViewer({ api, cite, onClose }: { api: ChatApi; cite: Citation; on
   );
 }
 
-function AssistantMessage({ m, onCite }: { m: Msg; onCite: (c: Citation) => void }) {
+function AssistantMessage({ m, onCite }: { m: Msg; onCite: CiteHandler }) {
   const r = m.result;
+  const { groups, byCite } = useMemo(() => groupSources(r?.citations ?? []), [r]);
   if (!r) {
     return (
       <div className="dc-msg dc-assistant">
@@ -238,26 +303,30 @@ function AssistantMessage({ m, onCite }: { m: Msg; onCite: (c: Citation) => void
       </div>
     );
   }
-  const byN = (n: number) => r.citations.find((c) => c.n === n);
   return (
     <div className="dc-msg dc-assistant">
       <div className={`dc-bubble ${r.answered ? "" : "dc-noanswer"}`}>
-        <AnswerText text={r.answer} citations={r.citations} onCite={(n) => { const c = byN(n); if (c) onCite(c); }} />
-        {r.citations.length > 0 && (
+        <AnswerText text={r.answer} citations={r.citations} byCite={byCite} onCite={onCite} />
+        {groups.length > 0 && (
           <div className="dc-sources">
             <div className="dc-sources-label">Sources</div>
-            {r.citations.map((c) => (
-              <button key={c.chunk_id} className="dc-source" onClick={() => onCite(c)}>
-                <span className="dc-source-n">{c.n}</span>
+            {groups.map((g) => (
+              <button key={g.doc_id} className="dc-source" onClick={() => onCite(g.cites[0], g)}>
+                <span className="dc-source-n">{g.num}</span>
                 <span className="dc-source-body">
-                  <span className="dc-source-title">{c.title}</span>
-                  <span className="dc-source-meta">{[docType(c.source_path), pages(c)].filter(Boolean).join(" · ")}</span>
+                  <span className="dc-source-title">{g.title}</span>
+                  <span className="dc-source-meta">
+                    {[docType(g.source_path), groupPages(g), g.cites.length > 1 ? `${g.cites.length} passages` : ""]
+                      .filter(Boolean).join(" · ")}
+                  </span>
                 </span>
               </button>
             ))}
           </div>
         )}
-        {r.standalone_question && r.standalone_question !== r.question && (
+        {r.retrieval.mode === "summary" ? (
+          <div className="dc-rewrite">Summarised from {r.retrieval.chunks.length} passages spread across the document</div>
+        ) : r.standalone_question && r.standalone_question !== r.question && (
           <div className="dc-rewrite">Searched for: “{r.standalone_question}”</div>
         )}
       </div>
@@ -288,13 +357,70 @@ export default function ChatWidget({
   const [sessionId, setSessionId] = useState<string | undefined>(() => load(`${storageKey}:session`, undefined));
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [source, setSource] = useState<Citation | null>(null);
+  const [source, setSource] = useState<OpenSource | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
+  // @ mentions: documents the next questions are scoped to (stay until removed)
+  const [tagged, setTagged] = useState<DocRef[]>(() => load(`${storageKey}:docs`, []));
+  const [docs, setDocs] = useState<DocumentInfo[] | null>(null);
+  const [docsError, setDocsError] = useState("");
+  // open picker: query typed after "@", and where that "@" sits in the input (-1: opened from the catalog)
+  const [mention, setMention] = useState<{ query: string; start: number } | null>(null);
+  const [mentionIdx, setMentionIdx] = useState(0);
+  const mentionOpen = useRef(false);
+  mentionOpen.current = mention !== null;
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => save(`${storageKey}:messages`, messages), [messages, storageKey]);
   useEffect(() => save(`${storageKey}:session`, sessionId), [sessionId, storageKey]);
+  useEffect(() => save(`${storageKey}:docs`, tagged), [tagged, storageKey]);
+
+  // refresh the document list each time the picker opens (uploads may have finished since)
+  const pickerOpen = mention !== null;
+  useEffect(() => {
+    if (!pickerOpen) return;
+    let live = true;
+    api.documents()
+      .then((d) => { if (live) { setDocs(d); setDocsError(""); } })
+      .catch((e) => { if (live) setDocsError((e as Error).message); });
+    return () => { live = false; };
+  }, [pickerOpen, api]);
+
+  const matches = useMemo(() => {
+    if (!mention || !docs) return [];
+    const words = mention.query.toLowerCase().split(/\s+/).filter(Boolean);
+    const taken = new Set(tagged.map((t) => t.doc_id));
+    return docs
+      .filter((d) => !taken.has(d.doc_id))
+      .filter((d) => words.every((w) => d.title.toLowerCase().includes(w) || d.doc_id.includes(w)))
+      .slice(0, 8);
+  }, [mention, docs, tagged]);
+
+  // find an "@query" right before the caret
+  const updateMention = (value: string, caret: number) => {
+    const m = value.slice(0, caret).match(/(?:^|\s)@([^@\n]{0,60})$/);
+    if (!m) { setMention(null); return; }
+    const query = m[1];
+    // a space after the query with nothing matching means the visitor moved on: close the picker
+    if (/\s$/.test(query) && docs && !docs.some((d) => d.title.toLowerCase().includes(query.trim().toLowerCase()))) {
+      setMention(null);
+      return;
+    }
+    setMention({ query, start: caret - query.length - 1 });
+    setMentionIdx(0);
+  };
+
+  const pickDoc = (d: DocRef) => {
+    if (mention && mention.start >= 0) {
+      const end = mention.start + 1 + mention.query.length;
+      setInput((v) => (v.slice(0, mention.start) + v.slice(end)).replace(/^\s+/, ""));
+    }
+    setTagged((t) => (t.some((x) => x.doc_id === d.doc_id) || t.length >= MAX_DOCS ? t : [...t, { doc_id: d.doc_id, title: d.title }]));
+    setMention(null);
+    inputRef.current?.focus({ preventScroll: true });
+  };
+
+  const untag = (id: string) => setTagged((t) => t.filter((x) => x.doc_id !== id));
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
@@ -310,7 +436,8 @@ export default function ChatWidget({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (source) setSource(null);
+      if (mentionOpen.current) setMention(null);
+      else if (source) setSource(null);
       else if (variant === "floating") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
@@ -333,15 +460,17 @@ export default function ChatWidget({
     return () => window.removeEventListener("doc-chat:open", onOpen);
   }, [listen]);
 
-  const send = async (text: string) => {
-    const q = text.trim();
+  const send = async (text: string, scope: DocRef[] = tagged) => {
+    // "@Doc" with no question: summarise it
+    const q = text.trim() || (scope.length ? `Summarise ${scope.length > 1 ? "these documents" : "this document"}.` : "");
     if (!q || busy) return;
     setInput("");
+    setMention(null);
     setCatalogOpen(false);
-    setMessages((ms) => [...ms, { id: uid(), role: "user", text: q }]);
+    setMessages((ms) => [...ms, { id: uid(), role: "user", text: q, docs: scope.length ? scope : undefined }]);
     setBusy(true);
     try {
-      const r = await api.chat(q, sessionId, { mode, top_k: topK });
+      const r = await api.chat(q, sessionId, { mode, top_k: topK, doc_ids: scope.length ? scope.map((d) => d.doc_id) : undefined });
       setSessionId(r.session_id);
       setMessages((ms) => [...ms, { id: r.request_id, role: "assistant", text: r.answer, result: r }]);
     } catch (e) {
@@ -359,6 +488,8 @@ export default function ChatWidget({
     setMessages([]);
     setSource(null);
     setCatalogOpen(false);
+    setTagged([]);
+    setMention(null);
   };
 
   const panel = (
@@ -414,9 +545,28 @@ export default function ChatWidget({
           {catalog.map((g) => (
             <div key={g.category} className="dc-catalog-group">
               <div className="dc-catalog-cat">{g.category}</div>
-              {g.questions.map((q) => (
-                <button key={q} className="dc-catalog-q" onClick={() => send(q)} disabled={busy}>{q}</button>
-              ))}
+              {g.questions.map((q) => {
+                const item: CatalogItem = typeof q === "string" ? { label: q, prompt: q } : q;
+                return (
+                  <button
+                    key={item.label}
+                    className="dc-catalog-q"
+                    disabled={busy}
+                    onClick={() => {
+                      if (!item.pickDocument) return send(item.prompt, []);
+                      if (tagged.length) return send(item.prompt);
+                      setInput(item.prompt);
+                      setCatalogOpen(false);
+                      setMention({ query: "", start: -1 });
+                      setMentionIdx(0);
+                      inputRef.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    {item.label}
+                    {item.pickDocument && <span className="dc-catalog-at">{tagged.length ? "@ selected" : "@ pick a document"}</span>}
+                  </button>
+                );
+              })}
             </div>
           ))}
         </div>
@@ -425,43 +575,137 @@ export default function ChatWidget({
       <div className="dc-log" ref={logRef} role="log" aria-live="polite">
         {messages.map((m) =>
           m.role === "user" ? (
-            <div key={m.id} className="dc-msg dc-user"><div className="dc-bubble">{m.text}</div></div>
+            <div key={m.id} className="dc-msg dc-user">
+              <div className="dc-bubble">
+                {m.docs && m.docs.length > 0 && (
+                  <div className="dc-msg-docs">
+                    {m.docs.map((d) => <span key={d.doc_id} className="dc-msg-doc">@{d.title}</span>)}
+                  </div>
+                )}
+                {m.text}
+              </div>
+            </div>
           ) : (
-            <AssistantMessage key={m.id} m={m} onCite={setSource} />
+            <AssistantMessage key={m.id} m={m} onCite={(cite, group) => setSource({ cite, group })} />
           ),
         )}
         {busy && <Thinking />}
       </div>
 
-      <form
-        className="dc-compose"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send(input);
-        }}
-      >
-        <textarea
-          ref={inputRef}
-          rows={1}
-          value={input}
-          maxLength={2000}
-          placeholder="Ask about the documents…"
-          aria-label="Your question"
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              send(input);
-            }
+      <div className="dc-compose-wrap">
+        {mention && (
+          <div className="dc-mention" role="listbox" aria-label="Documents">
+            <div className="dc-mention-head">
+              {mention.start < 0 ? "Pick a document for this question" : "Ask about a specific document"}
+            </div>
+            {docsError ? (
+              <div className="dc-mention-empty">Could not load documents: {docsError}</div>
+            ) : docs === null ? (
+              <div className="dc-mention-empty">Loading documents…</div>
+            ) : tagged.length >= MAX_DOCS ? (
+              <div className="dc-mention-empty">Up to {MAX_DOCS} documents per question.</div>
+            ) : matches.length === 0 ? (
+              <div className="dc-mention-empty">{docs.length ? "No document matches." : "No documents are indexed yet."}</div>
+            ) : (
+              matches.map((d, i) => (
+                <button
+                  key={d.doc_id}
+                  type="button"
+                  role="option"
+                  aria-selected={i === mentionIdx}
+                  className={`dc-mention-item ${i === mentionIdx ? "dc-active" : ""}`}
+                  onMouseEnter={() => setMentionIdx(i)}
+                  onMouseDown={(e) => e.preventDefault() /* keep focus in the input */}
+                  onClick={() => pickDoc(d)}
+                >
+                  <span className="dc-tag">{d.doc_type.toUpperCase()}</span>
+                  <span className="dc-mention-title">{d.title}</span>
+                </button>
+              ))
+            )}
+          </div>
+        )}
+
+        {tagged.length > 0 && (
+          <div className="dc-chips" aria-label="Questions are limited to these documents">
+            <span className="dc-chips-label">Asking about</span>
+            {tagged.map((d) => (
+              <span key={d.doc_id} className="dc-chip" title={d.title}>
+                <span className="dc-chip-text">@{d.title}</span>
+                <button type="button" onClick={() => untag(d.doc_id)} aria-label={`Stop asking about ${d.title}`}>
+                  <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <form
+          className="dc-compose"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(input);
           }}
-        />
-        <button className="dc-send" type="submit" disabled={busy || !input.trim()} aria-label="Send">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </button>
-      </form>
+        >
+          <button
+            type="button"
+            className="dc-at-btn"
+            onClick={() => {
+              setMention(mention ? null : { query: "", start: -1 });
+              setMentionIdx(0);
+              inputRef.current?.focus({ preventScroll: true });
+            }}
+            title="Ask about a specific document (@)"
+            aria-label="Pick a document to ask about"
+            aria-expanded={!!mention}
+          >
+            @
+          </button>
+          <textarea
+            ref={inputRef}
+            rows={1}
+            value={input}
+            maxLength={2000}
+            placeholder={tagged.length ? "Ask about the selected document, or press Enter for a summary…" : "Ask about the documents… type @ for one document"}
+            aria-label="Your question"
+            onChange={(e) => {
+              setInput(e.target.value);
+              updateMention(e.target.value, e.target.selectionStart ?? e.target.value.length);
+            }}
+            onKeyDown={(e) => {
+              if (mention && matches.length > 0) {
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  const n = matches.length;
+                  setMentionIdx((i) => (i + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+                  return;
+                }
+                if (e.key === "Enter" || e.key === "Tab") {
+                  e.preventDefault();
+                  pickDoc(matches[Math.min(mentionIdx, matches.length - 1)]);
+                  return;
+                }
+              }
+              if (e.key === "Backspace" && !input && tagged.length) {
+                untag(tagged[tagged.length - 1].doc_id);
+                return;
+              }
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send(input);
+              }
+            }}
+          />
+          <button className="dc-send" type="submit" disabled={busy || (!input.trim() && !tagged.length)} aria-label="Send">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+        </form>
+      </div>
       <div className="dc-foot">Answers use only the indexed documents. Check the sources before relying on them.</div>
 
-      {source && <SourceViewer api={api} cite={source} onClose={() => setSource(null)} />}
+      {source && (
+        <SourceViewer api={api} source={source} onPick={(cite) => setSource({ cite, group: source.group })} onClose={() => setSource(null)} />
+      )}
     </section>
   );
 

@@ -1,4 +1,4 @@
-"""Object storage (watsonx.data MinIO bucket) access."""
+"""Object storage (IBM Cloud Object Storage bucket attached to watsonx.data) access."""
 
 from __future__ import annotations
 
